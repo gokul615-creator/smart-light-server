@@ -1,31 +1,34 @@
 const express = require("express");
-const path = require("path");
-
 const app = express();
 
-// Store ON / OFF
 let deviceState = "OFF";
 
-// Parse JSON
+// parse JSON
 app.use(express.json());
 
-// 👉 VERY IMPORTANT: Serve web folder
-app.use(express.static(path.join(__dirname, "../web")));
+// 🔥 SERVE FRONTEND (PWA)
+app.use(express.static("public"));
 
-// Control endpoint (called by buttons)
-app.post("/control", (req, res) => {
-  deviceState = req.body.state;
-  console.log("Device state:", deviceState);
-  res.send("OK");
-});
-
-// State endpoint (called by ESP8266)
+// API: get state
 app.get("/state", (req, res) => {
   res.send(deviceState);
 });
 
-// Start server
+// API: set state
+app.post("/control", (req, res) => {
+  const { state } = req.body;
+
+  if (state === "ON" || state === "OFF") {
+    deviceState = state;
+    console.log("Device state:", deviceState);
+    res.sendStatus(200);
+  } else {
+    res.sendStatus(400);
+  }
+});
+
+// Render port
 const PORT = process.env.PORT || 3000;
 app.listen(PORT, () => {
-  console.log("Server running on port", PORT);
+  console.log(`Server running on port ${PORT}`);
 });
