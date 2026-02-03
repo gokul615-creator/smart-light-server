@@ -23,7 +23,8 @@ const server = app.listen(process.env.PORT || 10000, () => {
 });
 
 // WEBSOCKET
-const wss = new WebSocket.Server({ server });
+const wss = new WebSocket.Server({ server, path: "/ws" });
+
 
 function broadcast(state) {
   wss.clients.forEach(client => {

@@ -30,7 +30,7 @@
       justify-content:center;
       background:var(--off-bg);
       color:#ff3b5c;
-      transition:background 0.8s ease, color 0.5s ease;
+      transition:background 0.6s ease, color 0.4s ease;
       overflow:hidden;
     }
 
@@ -43,7 +43,7 @@
       filter:blur(120px);
       opacity:0.35;
       background:var(--off-accent);
-      transition:background 0.8s ease;
+      transition:background 0.6s ease;
     }
 
     .panel{
@@ -69,7 +69,7 @@
       border-radius:50%;
       background:#300;
       box-shadow:inset 0 0 30px rgba(0,0,0,0.8);
-      transition:all 0.6s ease;
+      transition:all 0.5s ease;
     }
 
     .core.on{
@@ -97,7 +97,7 @@
       border-radius:44px;
       position:relative;
       cursor:pointer;
-      transition:background 0.5s ease;
+      transition:background 0.4s ease;
     }
 
     .toggle::after{
@@ -109,13 +109,16 @@
       position:absolute;
       top:4px;
       left:4px;
-      transition:left 0.4s ease;
+      transition:left 0.35s ease;
     }
 
     .toggle.on{ background:#00ff88; }
     .toggle.on::after{ left:50px; }
 
-    .buttons{ display:flex; justify-content:space-between; }
+    .buttons{
+      display:flex;
+      justify-content:space-between;
+    }
 
     button{
       width:48%;
@@ -124,7 +127,10 @@
       border:none;
       border-radius:14px;
       cursor:pointer;
+      transition:transform 0.15s ease;
     }
+
+    button:active{ transform:scale(0.96); }
 
     .on-btn{ background:linear-gradient(135deg,#00ff88,#00c86b); }
     .off-btn{ background:linear-gradient(135deg,#ff5c7c,#ff3b5c); }
@@ -137,7 +143,7 @@
 
 <div class="panel">
   <h1>Smart Light</h1>
-  <div class="subtitle">Interactive Control Panel</div>
+  <div class="subtitle">Real-time WebSocket Control</div>
 
   <div id="core" class="core"></div>
 
@@ -148,40 +154,49 @@
   <div id="toggle" class="toggle"></div>
 
   <div class="buttons">
-    <button class="on-btn" onclick="setState('ON')">ON</button>
-    <button class="off-btn" onclick="setState('OFF')">OFF</button>
+    <button class="on-btn" onclick="sendState('ON')">ON</button>
+    <button class="off-btn" onclick="sendState('OFF')">OFF</button>
   </div>
 
-  <footer>ESP8266 • Cloud PWA</footer>
+  <footer>ESP8266 • Cloud WebSocket</footer>
 </div>
 
 <script>
+  const SERVER_HTTP = "https://smart-light-server-1.onrender.com";
+  const WS_URL = "wss://smart-light-server-1.onrender.com";
+
   let currentState = "OFF";
 
-  async function setState(state){
-    try{
-      const res = await fetch("/control", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ state })
-      });
+  /* ---------- WEBSOCKET ---------- */
+  const ws = new WebSocket(WS_URL);
 
-      if(!res.ok) throw new Error();
-      applyTheme(state);
-    }catch{
-      alert("Cannot reach server");
-    }
+  ws.onopen = () => {
+    console.log("WebSocket connected");
+  };
+
+  ws.onmessage = (event) => {
+    const state = event.data.trim();
+    applyTheme(state);
+  };
+
+  ws.onerror = () => {
+    console.log("WebSocket error");
+  };
+
+  ws.onclose = () => {
+    console.log("WebSocket disconnected");
+  };
+
+  /* ---------- SEND COMMAND ---------- */
+  function sendState(state){
+    fetch(`${SERVER_HTTP}/control`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ state })
+    });
   }
 
-  async function syncState(){
-    try{
-      const res = await fetch("/state");
-      if(!res.ok) return;
-      const state = (await res.text()).trim();
-      applyTheme(state);
-    }catch{}
-  }
-
+  /* ---------- UI UPDATE ---------- */
   function applyTheme(state){
     const core = document.getElementById("core");
     const toggle = document.getElementById("toggle");
@@ -195,7 +210,7 @@
       core.classList.add("on");
       toggle.classList.add("on");
       text.textContent = "ON";
-    }else{
+    } else {
       document.body.style.background = "var(--off-bg)";
       document.body.style.color = "#ff3b5c";
       core.classList.remove("on");
@@ -204,16 +219,9 @@
     }
   }
 
-  document.getElementById("toggle").onclick =
-    () => setState(currentState === "ON" ? "OFF" : "ON");
-
-  syncState();
-</script>
-
-<script>
-  if ("serviceWorker" in navigator) {
-    navigator.serviceWorker.register("/sw.js");
-  }
+  document.getElementById("toggle").addEventListener("click", ()=>{
+    sendState(currentState === "ON" ? "OFF" : "ON");
+  });
 </script>
 
 </body>
