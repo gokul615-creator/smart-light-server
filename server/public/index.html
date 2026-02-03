@@ -2,10 +2,9 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8">
-
   <title>Smart Light Control</title>
 
-  <!-- PWA REQUIRED -->
+  <!-- PWA -->
   <link rel="manifest" href="/manifest.json">
   <meta name="theme-color" content="#00ff88">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
@@ -60,16 +59,8 @@
       color:white;
     }
 
-    h1{
-      margin:0;
-      font-size:26px;
-    }
-
-    .subtitle{
-      font-size:13px;
-      opacity:0.7;
-      margin-bottom:30px;
-    }
+    h1{ margin:0; font-size:26px; }
+    .subtitle{ font-size:13px; opacity:0.7; margin-bottom:30px; }
 
     .core{
       width:130px;
@@ -96,10 +87,7 @@
       100%{transform:scale(1);}
     }
 
-    .status{
-      font-size:18px;
-      margin-bottom:20px;
-    }
+    .status{ font-size:18px; margin-bottom:20px; }
 
     .toggle{
       width:90px;
@@ -124,18 +112,10 @@
       transition:left 0.4s ease;
     }
 
-    .toggle.on{
-      background:#00ff88;
-    }
+    .toggle.on{ background:#00ff88; }
+    .toggle.on::after{ left:50px; }
 
-    .toggle.on::after{
-      left:50px;
-    }
-
-    .buttons{
-      display:flex;
-      justify-content:space-between;
-    }
+    .buttons{ display:flex; justify-content:space-between; }
 
     button{
       width:48%;
@@ -144,26 +124,12 @@
       border:none;
       border-radius:14px;
       cursor:pointer;
-      transition:transform 0.15s ease;
     }
 
-    button:active{
-      transform:scale(0.96);
-    }
+    .on-btn{ background:linear-gradient(135deg,#00ff88,#00c86b); }
+    .off-btn{ background:linear-gradient(135deg,#ff5c7c,#ff3b5c); }
 
-    .on-btn{
-      background:linear-gradient(135deg,#00ff88,#00c86b);
-    }
-
-    .off-btn{
-      background:linear-gradient(135deg,#ff5c7c,#ff3b5c);
-    }
-
-    footer{
-      margin-top:25px;
-      font-size:11px;
-      opacity:0.6;
-    }
+    footer{ margin-top:25px; font-size:11px; opacity:0.6; }
   </style>
 </head>
 
@@ -186,20 +152,34 @@
     <button class="off-btn" onclick="setState('OFF')">OFF</button>
   </div>
 
-  <footer>ESP8266 • PWA Control</footer>
+  <footer>ESP8266 • Cloud PWA</footer>
 </div>
 
 <script>
   let currentState = "OFF";
 
-  function setState(state){
-    fetch("http://localhost:3000/control",{
-      method:"POST",
-      headers:{ "Content-Type":"application/json" },
-      body:JSON.stringify({ state })
-    });
+  async function setState(state){
+    try{
+      const res = await fetch("/control", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ state })
+      });
 
-    applyTheme(state);
+      if(!res.ok) throw new Error();
+      applyTheme(state);
+    }catch{
+      alert("Cannot reach server");
+    }
+  }
+
+  async function syncState(){
+    try{
+      const res = await fetch("/state");
+      if(!res.ok) return;
+      const state = (await res.text()).trim();
+      applyTheme(state);
+    }catch{}
   }
 
   function applyTheme(state){
@@ -212,26 +192,24 @@
     if(state === "ON"){
       document.body.style.background = "var(--on-bg)";
       document.body.style.color = "#00ff88";
-      document.body.style.setProperty("--before-color", "var(--on-accent)");
       core.classList.add("on");
       toggle.classList.add("on");
       text.textContent = "ON";
-    } else {
+    }else{
       document.body.style.background = "var(--off-bg)";
       document.body.style.color = "#ff3b5c";
-      document.body.style.setProperty("--before-color", "var(--off-accent)");
       core.classList.remove("on");
       toggle.classList.remove("on");
       text.textContent = "OFF";
     }
   }
 
-  document.getElementById("toggle").addEventListener("click", ()=>{
-    setState(currentState === "ON" ? "OFF" : "ON");
-  });
+  document.getElementById("toggle").onclick =
+    () => setState(currentState === "ON" ? "OFF" : "ON");
+
+  syncState();
 </script>
 
-<!-- SERVICE WORKER -->
 <script>
   if ("serviceWorker" in navigator) {
     navigator.serviceWorker.register("/sw.js");

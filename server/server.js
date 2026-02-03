@@ -1,31 +1,39 @@
 const express = require("express");
-const path = require("path");
+const WebSocket = require("ws");
 
 const app = express();
-
-// Store ON / OFF
-let deviceState = "OFF";
-
-// Parse JSON
 app.use(express.json());
 
-// 👉 VERY IMPORTANT: Serve web folder
-app.use(express.static(path.join(__dirname, "../web")));
+let lightState = "OFF";
 
-// Control endpoint (called by buttons)
+// HTTP (for UI fallback)
+app.get("/state", (req, res) => {
+  res.send(lightState);
+});
+
 app.post("/control", (req, res) => {
-  deviceState = req.body.state;
-  console.log("Device state:", deviceState);
+  lightState = req.body.state;
+  broadcast(lightState);
   res.send("OK");
 });
 
-// State endpoint (called by ESP8266)
-app.get("/state", (req, res) => {
-  res.send(deviceState);
+// SERVER
+const server = app.listen(process.env.PORT || 10000, () => {
+  console.log("Server running");
 });
 
-// Start server
-const PORT = process.env.PORT || 3000;
-app.listen(PORT, () => {
-  console.log("Server running on port", PORT);
+// WEBSOCKET
+const wss = new WebSocket.Server({ server });
+
+function broadcast(state) {
+  wss.clients.forEach(client => {
+    if (client.readyState === WebSocket.OPEN) {
+      client.send(state);
+    }
+  });
+}
+
+wss.on("connection", ws => {
+  console.log("ESP connected");
+  ws.send(lightState); // send current state immediately
 });
